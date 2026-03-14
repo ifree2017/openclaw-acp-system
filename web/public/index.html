@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenClaw Workflow</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+    
+    .header { background: #161b22; border-bottom: 1px solid #30363d; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .header h1 { font-size: 20px; color: #58a6ff; }
+    .header-status { display: flex; align-items: center; gap: 16px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #f85149; }
+    .status-dot.connected { background: #3fb950; }
+    
+    .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+    .btn-primary { background: #238636; color: white; }
+    .btn-primary:hover { background: #2ea043; }
+    .btn-secondary { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    .btn-secondary:hover { background: #30363d; }
+    .btn-danger { background: #da3633; color: white; }
+    .btn-danger:hover { background: #f85149; }
+    .btn-small { padding: 4px 8px; font-size: 12px; }
+    
+    .container { display: flex; height: calc(100vh - 60px); }
+    .sidebar { width: 320px; background: #161b22; border-right: 1px solid #30363d; overflow-y: auto; }
+    .sidebar-header { padding: 16px; border-bottom: 1px solid #30363d; font-weight: 600; color: #8b949e; }
+    
+    .main { flex: 1; padding: 24px; overflow-y: auto; }
+    .section { margin-bottom: 24px; }
+    .section-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #8b949e; }
+    
+    textarea { width: 100%; min-height: 150px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; padding: 12px; font-size: 14px; resize: vertical; font-family: monospace; }
+    textarea:focus { outline: none; border-color: #58a6ff; }
+    
+    select { width: 100%; padding: 10px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; font-size: 14px; }
+    
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .card-title { font-weight: 600; }
+    .card-badge { padding: 2px 8px; border-radius: 12px; font-size: 12px; background: #21262d; color: #8b949e; }
+    .card-badge.online { background: #238636; color: white; }
+    
+    .agent-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+    .agent-item { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px; }
+    .agent-name { font-weight: 600; margin-bottom: 4px; }
+    .agent-type { font-size: 12px; color: #8b949e; }
+    
+    .progress-bar { height: 8px; background: #21262d; border-radius: 4px; overflow: hidden; margin: 16px 0; }
+    .progress-fill { height: 100%; background: #238636; transition: width 0.3s; }
+    
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; }
+    .modal.active { display: flex; align-items: center; justify-content: center; }
+    .modal-content { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-title { font-size: 18px; font-weight: 600; }
+    .modal-close { background: none; border: none; color: #8b949e; font-size: 24px; cursor: pointer; }
+    
+    .empty-state { text-align: center; padding: 40px; color: #8b949e; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>OpenClaw Workflow</h1>
+    <div class="header-status">
+      <span>Gateway:</span>
+      <div id="gatewayStatus" class="status-dot"></div>
+      <button class="btn btn-secondary btn-small" onclick="refreshAll()">Refresh</button>
+    </div>
+  </div>
+  
+  <div class="container">
+    <div class="sidebar">
+      <div class="sidebar-header">Workflows</div>
+      <div id="workflowList">
+        <div class="empty-state">Loading...</div>
+      </div>
+    </div>
+    
+    <div class="main">
+      <!-- Start New Workflow -->
+      <div class="section">
+        <div class="section-title">Start New Workflow</div>
+        <div class="card">
+          <div style="margin-bottom: 12px;">
+            <label style="display:block;margin-bottom:8px;color:#8b949e;">Workflow Type</label>
+            <select id="workflowType">
+              <option value="default">Default (6 stages)</option>
+              <option value="fast">Fast Track</option>
+              <option value="full">Full Development</option>
+            </select>
+          </div>
+          <div style="margin-bottom: 12px;">
+            <label style="display:block;margin-bottom:8px;color:#8b949e;">Project Requirement</label>
+            <textarea id="requirementInput" placeholder="Enter your project requirements..."></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="startWorkflow()">Start Workflow</button>
+        </div>
+      </div>
+      
+      <!-- Current Workflow Status -->
+      <div class="section" id="currentWorkflowSection" style="display:none;">
+        <div class="section-title">Current Workflow</div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="workflowId">-</span>
+            <span class="card-badge" id="workflowStatus">-</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+          </div>
+          <div id="workflowStages"></div>
+        </div>
+      </div>
+      
+      <!-- Agents / Sessions -->
+      <div class="section">
+        <div class="section-title">Agents / Sessions</div>
+        <div id="agentList" class="agent-list">
+          <div class="empty-state">Loading...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '';
+    let gatewayConnected = false;
+    let currentWorkflow = null;
+    
+    // Initialize
+    loadGatewayStatus();
+    loadAgents();
+    loadWorkflows();
+    
+    // Refresh all
+    async function refreshAll() {
+      await loadGatewayStatus();
+      await loadAgents();
+      await loadWorkflows();
+    }
+    
+    // Gateway Status
+    async function loadGatewayStatus() {
+      try {
+        const resp = await fetch(API_BASE + '/api/gateway/health');
+        const data = await resp.json();
+        gatewayConnected = data.healthy;
+        document.getElementById('gatewayStatus').className = 'status-dot ' + (gatewayConnected ? 'connected' : '');
+      } catch (e) {
+        gatewayConnected = false;
+        document.getElementById('gatewayStatus').className = 'status-dot';
+      }
+    }
+    
+    // Load Agents/Sessions from Gateway
+    async function loadAgents() {
+      try {
+        const resp = await fetch(API_BASE + '/api/gateway/sessions');
+        const sessions = await resp.json();
+        
+        const container = document.getElementById('agentList');
+        
+        if (!sessions || sessions.length === 0) {
+          container.innerHTML = '<div class="empty-state">No active agents</div>';
+          return;
+        }
+        
+        container.innerHTML = sessions.map(s => `
+          <div class="agent-item">
+            <div class="agent-name">${s.session || s.name || 'Unknown'}</div>
+            <div class="agent-type">ID: ${s.id || '-'}</div>
+            <div class="card-badge online">Online</div>
+          </div>
+        `).join('');
+      } catch (e) {
+        document.getElementById('agentList').innerHTML = '<div class="empty-state">Failed to load agents</div>';
+      }
+    }
+    
+    // Load Workflows
+    async function loadWorkflows() {
+      try {
+        const resp = await fetch(API_BASE + '/api/gateway/workflow');
+        const data = await resp.json();
+        
+        const container = document.getElementById('workflowList');
+        
+        if (!data || !data.workflows || data.workflows.length === 0) {
+          container.innerHTML = '<div class="empty-state">No workflows</div>';
+          return;
+        }
+        
+        container.innerHTML = data.workflows.map(w => `
+          <div class="card" style="cursor:pointer;" onclick="selectWorkflow('${w.id}')">
+            <div class="card-name">${w.id}</div>
+            <div class="card-type">${w.status}</div>
+          </div>
+        `).join('');
+        
+        // Show current if any
+        if (data.current) {
+          showWorkflow(data.current);
+        }
+      } catch (e) {
+        document.getElementById('workflowList').innerHTML = '<div class="empty-state">Failed to load workflows</div>';
+      }
+    }
+    
+    // Start Workflow
+    async function startWorkflow() {
+      const requirement = document.getElementById('requirementInput').value;
+      const workflow = document.getElementById('workflowType').value;
+      
+      if (!requirement) {
+        alert('Please enter requirements');
+        return;
+      }
+      
+      if (!gatewayConnected) {
+        alert('Gateway not connected');
+        return;
+      }
+      
+      try {
+        const resp = await fetch(API_BASE + '/api/gateway/workflow', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({requirement, workflow})
+        });
+        
+        const data = await resp.json();
+        
+        if (data.error) {
+          alert('Error: ' + data.error);
+        } else {
+          alert('Workflow started: ' + data.run_id);
+          loadWorkflows();
+        }
+      } catch (e) {
+        alert('Failed to start workflow: ' + e);
+      }
+    }
+    
+    // Select Workflow
+    async function selectWorkflow(id) {
+      try {
+        const resp = await fetch(API_BASE + '/api/gateway/workflow/' + id);
+        const data = await resp.json();
+        showWorkflow(data);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    
+    // Show Workflow Details
+    function showWorkflow(workflow) {
+      currentWorkflow = workflow;
+      
+      document.getElementById('currentWorkflowSection').style.display = 'block';
+      document.getElementById('workflowId').textContent = workflow.id || workflow.run_id;
+      document.getElementById('workflowStatus').textContent = workflow.status;
+      
+      // Calculate progress
+      const stages = workflow.stages || [];
+      const completed = stages.filter(s => s.status === 'completed').length;
+      const progress = stages.length > 0 ? (completed / stages.length) * 100 : 0;
+      document.getElementById('progressFill').style.width = progress + '%';
+      
+      // Render stages
+      document.getElementById('workflowStages').innerHTML = stages.map(s => `
+        <div style="padding:8px 12px;background:#0d1117;border-radius:6px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>${s.name}</span>
+          <span class="card-badge ${s.status === 'completed' ? 'online' : ''}">${s.status}</span>
+        </div>
+      `).join('');
+    }
+    
+    // Auto-refresh every 5 seconds
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  workflow-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openclaw-workflow-web
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../runs:/app/runs
+      - ../build:/app/build
+      - ../scripts:/app/scripts
+    environment:
+      - FLASK_ENV=development
+    network_mode: bridge

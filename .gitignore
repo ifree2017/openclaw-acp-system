@@ -1,0 +1,8 @@
+# Env and secrets
+.env
+agents/main/agent/auth-profiles.json
+
+# Generated / runtime
+runs/
+build/
+tasks.db

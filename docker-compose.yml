@@ -1,0 +1,181 @@
+version: '3.8'
+
+services:
+  # ============================================================
+  # OpenClaw Gateway - Core orchestration engine
+  # ============================================================
+  openclaw-gateway:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: openclaw-gateway
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    ports:
+      - "18789:18789"
+    volumes:
+      - openclaw-data:/home/node/.openclaw
+      - ./agents:/home/node/.openclaw/agents
+    command: ["gateway", "--allow-unconfigured"]
+    environment:
+      - TZ=Asia/Shanghai
+      - OPENCLAW_GATEWAY_BIND=0.0.0.0
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - MINIMAX_API_KEY=${MINIMAX_API_KEY}
+      - MINIMAX_CN_API_KEY=${MINIMAX_CN_API_KEY}
+    networks:
+      - openclaw-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ============================================================
+  # Gitea
+  # ============================================================
+  openclaw-gitea:
+    image: gitea/gitea:1.21
+    container_name: openclaw-gitea
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+      - "2222:22"
+    volumes:
+      - gitea-data:/data
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      - GITEA__security__INSTALL_LOCK=true
+      - GITEA__admin__USER_NAME=tang
+      - GITEA__admin__PASSWORD=123456
+      - GITEA__admin__EMAIL=tang@localhost
+    networks:
+      - openclaw-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ============================================================
+  # Agents - All use openclaw-net to connect to Gateway
+  # ============================================================
+  agent-requirement:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-requirement
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:requirement"]
+    environment:
+      - AGENT_TYPE=requirement
+      - AGENT_CAPABILITIES=requirement,analysis
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+  agent-arch:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-arch
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:arch"]
+    environment:
+      - AGENT_TYPE=arch
+      - AGENT_CAPABILITIES=architecture,design
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+  agent-design:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-design
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:design"]
+    environment:
+      - AGENT_TYPE=design
+      - AGENT_CAPABILITIES=design,detailed-design
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+  agent-coding:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-coding
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:coding"]
+    environment:
+      - AGENT_TYPE=coding
+      - AGENT_CAPABILITIES=coding,programming
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+  agent-web:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-web
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:web"]
+    environment:
+      - AGENT_TYPE=web
+      - AGENT_CAPABILITIES=web,frontend
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+  agent-android:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-android
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:android"]
+    environment:
+      - AGENT_TYPE=android
+      - AGENT_CAPABILITIES=android,mobile
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+  agent-test:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-test
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:test"]
+    environment:
+      - AGENT_TYPE=test
+      - AGENT_CAPABILITIES=testing,qa
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+  agent-release:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: agent-release
+    restart: unless-stopped
+    entrypoint: ["openclaw"]
+    command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:release"]
+    environment:
+      - AGENT_TYPE=release
+      - AGENT_CAPABILITIES=release,cicd
+    networks:
+      - openclaw-net
+    depends_on:
+      - openclaw-gateway
+
+networks:
+  openclaw-net:
+    driver: bridge
+    name: openclaw_openclaw-net
+
+volumes:
+  openclaw-data:
+    driver: local
+  gitea-data:
+    driver: local
