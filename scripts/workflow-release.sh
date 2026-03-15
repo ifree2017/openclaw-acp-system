@@ -143,79 +143,100 @@ P4="${RUN_DIR}/prompt-coding.txt"
 P5="${RUN_DIR}/prompt-test.txt"
 P6="${RUN_DIR}/prompt-release.txt"
 
-write_file "${P1}" "You are the requirement agent.
+cat > "${P1}" << EOF
+You are the requirement agent.
+
+Requirement:
+$(cat "${REQ_FILE}")
+
 Task:
 1) Rewrite the requirement into a clear implementation backlog.
 2) Add acceptance criteria.
 3) List assumptions and risks.
-Output markdown with sections: Scope, Acceptance Criteria, Risks."
+Output markdown with sections: Scope, Acceptance Criteria, Risks.
+EOF
 
-write_file "${P2}" "You are the architecture agent.
+cat > "${P2}" << EOF
+You are the architecture agent.
+
 Requirement:
-$(<"${REQ_FILE}")
+$(cat "${REQ_FILE}")
 
 Task:
 1) Propose architecture and module boundaries.
 2) Define APIs/contracts.
 3) Identify technical risks.
-Output markdown with sections: Architecture, APIs, Risks."
+Output markdown with sections: Architecture, APIs, Risks.
+EOF
 
-write_file "${P3}" "You are the design agent.
+cat > "${P3}" << EOF
+You are the design agent.
+
 Inputs:
 - Requirement:
-$(<"${REQ_FILE}")
+$(cat "${REQ_FILE}")
 - Architecture:
-$(read_or_empty "${ARCH_FILE}")
+$(cat "${ARCH_FILE}" 2>/dev/null || echo "")
 
 Task:
 1) Produce implementation design.
 2) Break into tasks with order and owners.
-Output markdown with sections: Design, Task Breakdown, Dependencies."
+Output markdown with sections: Design, Task Breakdown, Dependencies.
+EOF
 
-write_file "${P4}" "You are the coding agent.
+cat > "${P4}" << EOF
+You are the coding agent.
+
 Inputs:
 - Requirement:
-$(<"${REQ_FILE}")
+$(cat "${REQ_FILE}")
 - Architecture:
-$(read_or_empty "${ARCH_FILE}")
+$(cat "${ARCH_FILE}" 2>/dev/null || echo "")
 - Design:
-$(read_or_empty "${DESIGN_FILE}")
+$(cat "${DESIGN_FILE}" 2>/dev/null || echo "")
 
 Task:
 1) Provide concrete implementation plan and patch strategy.
 2) Include key files and test updates.
-Output markdown with sections: Code Plan, Files, Patch Notes."
+Output markdown with sections: Code Plan, Files, Patch Notes.
+EOF
 
-write_file "${P5}" "You are the test agent.
+cat > "${P5}" << EOF
+You are the test agent.
+
 Inputs:
 - Requirement:
-$(<"${REQ_FILE}")
+$(cat "${REQ_FILE}")
 - Coding Plan:
-$(read_or_empty "${CODING_FILE}")
+$(cat "${CODING_FILE}" 2>/dev/null || echo "")
 
 Task:
 1) Create test plan (unit/integration/e2e where relevant).
 2) Define pass/fail gates.
-Output markdown with sections: Test Plan, Test Cases, Gates."
+Output markdown with sections: Test Plan, Test Cases, Gates.
+EOF
 
-write_file "${P6}" "You are the release agent.
+cat > "${P6}" << EOF
+You are the release agent.
+
 Inputs:
 - Requirement:
-$(<"${REQ_FILE}")
+$(cat "${REQ_FILE}")
 - Architecture:
-$(read_or_empty "${ARCH_FILE}")
+$(cat "${ARCH_FILE}" 2>/dev/null || echo "")
 - Design:
-$(read_or_empty "${DESIGN_FILE}")
+$(cat "${DESIGN_FILE}" 2>/dev/null || echo "")
 - Coding Plan:
-$(read_or_empty "${CODING_FILE}")
+$(cat "${CODING_FILE}" 2>/dev/null || echo "")
 - Test Plan:
-$(read_or_empty "${TEST_FILE}")
+$(cat "${TEST_FILE}" 2>/dev/null || echo "")
 
 Task:
 1) Produce release checklist.
 2) Draft release notes.
 3) List rollback strategy.
-Output markdown with sections: Checklist, Release Notes, Rollback."
+Output markdown with sections: Checklist, Release Notes, Rollback.
+EOF
 
 call_stage "requirement" "wf-${RUN_ID}-requirement" "${P1}" "${RUN_DIR}/requirement-refined.md"
 call_stage "arch" "wf-${RUN_ID}-arch" "${P2}" "${ARCH_FILE}"

@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  openclaw-web-go:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openclaw-web-go
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    environment:
+      - TZ=Asia/Shanghai
+      - GATEWAY_URL=http://openclaw-gateway:18789
+      - GATEWAY_WS=ws://openclaw-gateway:18789
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}
+      - GITEA_URL=http://openclaw-gitea:3000
+      - GITEA_USER=tang
+      - GITEA_PASSWORD=12345678
+      - ROOT_DIR=/app
+    volumes:
+      - ../scripts:/app/scripts:ro
+      - ../runs:/app/runs:ro
+      - ../config:/app/config:ro
+    networks:
+      - openclaw-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - openclaw-gateway
+
+networks:
+  openclaw-net:
+    external: true
+    name: openclaw_openclaw-net
