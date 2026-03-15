@@ -2,11 +2,14 @@ package main
 
 import (
 	"log"
+	"path/filepath"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
 	"openclaw-web/internal/config"
+	"openclaw-web/internal/db"
+	"openclaw-web/internal/gitea"
 	"openclaw-web/internal/handlers"
 	"openclaw-web/internal/proxy"
 )
@@ -18,8 +21,16 @@ func main() {
 
 	cfg := config.Load()
 
+	dbPath := filepath.Join(cfg.RootDir, "data", "openclaw.db")
+	if err := db.Init(dbPath); err != nil {
+		log.Fatalf("Failed to init database: %v", err)
+	}
+	log.Printf("Database initialized: %s", dbPath)
+
+	giteaClient := gitea.NewClient(cfg.GiteaURL, cfg.GiteaUser, cfg.GiteaPassword)
+
 	gatewayProxy := proxy.NewGatewayProxy(cfg)
-	gatewayHandler := handlers.NewGatewayHandler(gatewayProxy, cfg.RootDir, cfg.GiteaURL, cfg.GiteaUser, cfg.GiteaPassword)
+	gatewayHandler := handlers.NewGatewayHandler(gatewayProxy, cfg.RootDir, cfg.GiteaURL, cfg.GiteaUser, cfg.GiteaPassword, giteaClient)
 
 	r := gin.Default()
 
@@ -51,6 +62,7 @@ func main() {
 	r.GET("/api/gateway/agents", gatewayHandler.Agents)
 	r.GET("/api/gateway/workflows", gatewayHandler.WorkflowRuns)
 	r.GET("/api/gateway/workflow-run/:run_id", gatewayHandler.WorkflowRunDetail)
+	r.DELETE("/api/gateway/workflow-run/:run_id", gatewayHandler.DeleteWorkflow)
 	r.POST("/api/gateway/workflow-run/:run_id/retry/:stage", gatewayHandler.RetryStage)
 
 	r.GET("/api/gitea/repos", gatewayHandler.GiteaRepos)

@@ -135,22 +135,64 @@ def gateway_workflow():
 
 @app.route('/api/gateway/workflow', methods=['POST'])
 def gateway_start_workflow():
-    """Start a new workflow"""
+    """Start a new workflow by calling workflow-release.sh"""
     data = request.json
     requirement = data.get('requirement', '')
     workflow = data.get('workflow', 'default')
     
-    # Call Gateway to start workflow
-    return gateway_post('/api/workflow/start', {
-        'requirement': requirement,
-        'workflow': workflow
+    if not requirement:
+        return jsonify({'error': 'requirement is required'}), 400
+    
+    import subprocess
+    import threading
+    import uuid
+    
+    # Generate a run ID
+    run_id = f"wf-{uuid.uuid4().hex[:8]}"
+    
+    # Run workflow in background
+    def run_workflow():
+        try:
+            script_path = ROOT_DIR / 'scripts' / 'workflow-release.sh'
+            subprocess.run(
+                ['bash', str(script_path), requirement],
+                cwd=str(ROOT_DIR),
+                timeout=3600,
+                capture_output=True
+            )
+        except Exception as e:
+            print(f"Workflow error: {e}")
+    
+    thread = threading.Thread(target=run_workflow)
+    thread.start()
+    
+    return jsonify({
+        'run_id': run_id,
+        'status': 'started',
+        'message': 'Workflow started successfully'
     })
 
 
 @app.route('/api/gateway/workflow/<run_id>')
 def gateway_workflow_status(run_id):
     """Get workflow status"""
-    return gateway_get(f'/api/workflow/{run_id}')
+    # Check if there are recent workflow outputs
+    runs_dir = ROOT_DIR / 'runs'
+    if runs_dir.exists():
+        # Get most recent run
+        runs = sorted(runs_dir.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)
+        if runs:
+            latest = runs[0]
+            status_file = latest / 'release.json'
+            if status_file.exists():
+                return jsonify({'run_id': latest.name, 'status': 'completed'})
+            # Check intermediate stages
+            for stage in ['requirement', 'arch', 'design', 'coding', 'test', 'release']:
+                if (latest / f'{stage}.json').exists():
+                    return jsonify({'run_id': latest.name, 'status': stage})
+            return jsonify({'run_id': latest.name, 'status': 'running'})
+    
+    return jsonify({'run_id': run_id, 'status': 'not_found'})
 
 
 @app.route('/api/gateway/agents')

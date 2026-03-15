@@ -15,6 +15,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"openclaw-web/internal/db"
+	"openclaw-web/internal/gitea"
 	"openclaw-web/internal/proxy"
 	"openclaw-web/internal/workflow"
 )
@@ -25,15 +27,17 @@ type GatewayHandler struct {
 	giteaURL      string
 	giteaUser     string
 	giteaPassword string
+	giteaClient   *gitea.Client
 }
 
-func NewGatewayHandler(p *proxy.GatewayProxy, rootDir, giteaURL, giteaUser, giteaPassword string) *GatewayHandler {
+func NewGatewayHandler(p *proxy.GatewayProxy, rootDir, giteaURL, giteaUser, giteaPassword string, giteaClient *gitea.Client) *GatewayHandler {
 	return &GatewayHandler{
 		proxy:         p,
 		rootDir:       rootDir,
 		giteaURL:      giteaURL,
 		giteaUser:     giteaUser,
 		giteaPassword: giteaPassword,
+		giteaClient:   giteaClient,
 	}
 }
 
@@ -153,14 +157,35 @@ func (h *GatewayHandler) Workflow(c *gin.Context) {
 }
 
 func (h *GatewayHandler) runWorkflow(requirement string) {
+	runID := time.Now().Format("20060102-150405")
+
+	if err := db.CreateWorkflow(&db.Workflow{
+		ID:          runID,
+		Requirement: requirement,
+		Status:      "running",
+	}); err != nil {
+		fmt.Printf("Failed to create workflow in DB: %v\n", err)
+	}
+
+	repoURL, err := h.giteaClient.InitRepo(runID, requirement)
+	if err != nil {
+		fmt.Printf("Failed to create Gitea repo: %v\n", err)
+	} else {
+		db.UpdateWorkflowGiteaRepo(runID, repoURL)
+		fmt.Printf("Created Gitea repo: %s\n", repoURL)
+	}
+
 	cfg := &workflow.Config{
 		RootDir:     h.rootDir,
 		GatewayHost: "openclaw-gateway",
 	}
 
-	wf := workflow.NewWorkflow(cfg, requirement)
+	wf := workflow.NewWorkflow(cfg, requirement, runID, h.giteaClient, repoURL)
 	if err := wf.Run(); err != nil {
 		fmt.Printf("Workflow error: %v\n", err)
+		db.UpdateWorkflowStatus(runID, "failed")
+	} else {
+		db.UpdateWorkflowStatus(runID, "completed")
 	}
 }
 
@@ -197,6 +222,24 @@ type Stage struct {
 	Name    string `json:"name"`
 	Status  string `json:"status"`
 	Content string `json:"content,omitempty"`
+}
+
+func (h *GatewayHandler) DeleteWorkflow(c *gin.Context) {
+	runID := c.Param("run_id")
+	runsDir := filepath.Join(h.rootDir, "runs")
+	runPath := filepath.Join(runsDir, runID)
+
+	if _, err := os.Stat(runPath); os.IsNotExist(err) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "workflow not found"})
+		return
+	}
+
+	if err := os.RemoveAll(runPath); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Workflow deleted", "id": runID})
 }
 
 func (h *GatewayHandler) WorkflowRuns(c *gin.Context) {
@@ -291,8 +334,15 @@ func (h *GatewayHandler) WorkflowRunDetail(c *gin.Context) {
 		return
 	}
 
+	// Read original requirement
+	requirement := ""
+	if data, err := os.ReadFile(filepath.Join(runPath, "requirement.md")); err == nil {
+		requirement = string(data)
+	}
+
 	stages := []string{"requirement", "arch", "design", "coding", "test", "release"}
 	var stageList []Stage
+	completed := 0
 
 	for _, stage := range stages {
 		stageFile := filepath.Join(runPath, stage+".json")
@@ -311,6 +361,7 @@ func (h *GatewayHandler) WorkflowRunDetail(c *gin.Context) {
 							text = t
 							if !strings.Contains(t, "404") && !strings.Contains(t, "error") {
 								status = "completed"
+								completed++
 							} else {
 								status = "failed"
 							}
@@ -327,9 +378,18 @@ func (h *GatewayHandler) WorkflowRunDetail(c *gin.Context) {
 		}
 	}
 
+	workflowStatus := "pending"
+	if completed == len(stages) {
+		workflowStatus = "completed"
+	} else if completed > 0 {
+		workflowStatus = "running"
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"id":     runID,
-		"stages": stageList,
+		"id":          runID,
+		"requirement": requirement,
+		"status":      workflowStatus,
+		"stages":      stageList,
 	})
 }
 

@@ -7,7 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"time"
+
+	"openclaw-web/internal/gitea"
 )
 
 type Config struct {
@@ -27,19 +28,23 @@ type Workflow struct {
 	runID       string
 	runDir      string
 	requirement string
+	giteaClient *gitea.Client
+	repoURL     string
 }
 
-func NewWorkflow(cfg *Config, requirement string) *Workflow {
-	return &Workflow{
+func NewWorkflow(cfg *Config, requirement, runID string, giteaClient *gitea.Client, repoURL string) *Workflow {
+	w := &Workflow{
 		config:      cfg,
 		requirement: requirement,
+		runID:       runID,
+		giteaClient: giteaClient,
+		repoURL:     repoURL,
 	}
+	w.runDir = filepath.Join(cfg.RootDir, "runs", runID)
+	return w
 }
 
 func (w *Workflow) Run() error {
-	w.runID = time.Now().Format("20060102-150405")
-	w.runDir = filepath.Join(w.config.RootDir, "runs", w.runID)
-
 	if err := os.MkdirAll(w.runDir, 0755); err != nil {
 		return fmt.Errorf("failed to create run dir: %w", err)
 	}
@@ -70,6 +75,14 @@ func (w *Workflow) Run() error {
 		}
 
 		fmt.Printf("Stage completed: %s\n", stage.Name)
+
+		if w.giteaClient != nil && w.repoURL != "" {
+			if err := w.commitToGitea(stage.Name); err != nil {
+				fmt.Printf("Failed to commit to Gitea: %v\n", err)
+			} else {
+				fmt.Printf("Committed %s to Gitea\n", stage.Name)
+			}
+		}
 	}
 
 	fmt.Println("\nWorkflow completed.")
@@ -258,6 +271,53 @@ func (w *Workflow) runAgent(sessionID, prompt, stageName string) error {
 		os.WriteFile(outputFile, prettyJSON.Bytes(), 0644)
 	} else {
 		os.WriteFile(outputFile, out, 0644)
+	}
+
+	return nil
+}
+
+func (w *Workflow) commitToGitea(stageName string) error {
+	jsonFile := filepath.Join(w.runDir, stageName+".json")
+	if _, err := os.Stat(jsonFile); err != nil {
+		return fmt.Errorf("stage output not found: %v", err)
+	}
+
+	content, err := os.ReadFile(jsonFile)
+	if err != nil {
+		return err
+	}
+
+	var data map[string]interface{}
+	if err := json.Unmarshal(content, &data); err != nil {
+		return err
+	}
+
+	var text string
+	if result, ok := data["result"].(map[string]interface{}); ok {
+		if payloads, ok := result["payloads"].([]interface{}); ok && len(payloads) > 0 {
+			if p, ok := payloads[0].(map[string]interface{}); ok {
+				if t, ok := p["text"].(string); ok {
+					text = t
+				}
+			}
+		}
+	}
+
+	mdFile := stageName + ".md"
+	if err := w.giteaClient.CommitFile(w.repoURL, "main", mdFile, text, fmt.Sprintf("Add %s stage output", stageName)); err != nil {
+		return err
+	}
+
+	promptFile := filepath.Join(w.runDir, "prompt-"+stageName+".txt")
+	if _, err := os.Stat(promptFile); err == nil {
+		promptContent, _ := os.ReadFile(promptFile)
+		w.giteaClient.CommitFile(w.repoURL, "main", "prompts/"+stageName+".txt", string(promptContent), fmt.Sprintf("Add %s prompt", stageName))
+	}
+
+	reqFile := filepath.Join(w.runDir, "requirement.md")
+	if _, err := os.Stat(reqFile); err == nil {
+		reqContent, _ := os.ReadFile(reqFile)
+		w.giteaClient.CommitFile(w.repoURL, "main", "requirement.md", string(reqContent), "Update requirement")
 	}
 
 	return nil
