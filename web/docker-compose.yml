@@ -5,6 +5,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      network: host
     container_name: openclaw-workflow-web
     restart: unless-stopped
     ports:
@@ -15,4 +16,9 @@ services:
       - ../scripts:/app/scripts
     environment:
       - FLASK_ENV=development
-    network_mode: bridge
+    networks:
+      - openclaw_net
+
+  networks:
+    openclaw_net:
+      external: true

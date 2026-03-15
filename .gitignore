@@ -6,3 +6,5 @@ agents/main/agent/auth-profiles.json
 runs/
 build/
 tasks.db
+web/venv/
+agents/main/sessions/

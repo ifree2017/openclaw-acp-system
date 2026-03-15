@@ -49,7 +49,7 @@ services:
       - USER_GID=1000
       - GITEA__security__INSTALL_LOCK=true
       - GITEA__admin__USER_NAME=tang
-      - GITEA__admin__PASSWORD=123456
+      - GITEA__admin__PASSWORD=12345678
       - GITEA__admin__EMAIL=tang@localhost
     networks:
       - openclaw-net
