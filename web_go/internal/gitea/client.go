@@ -112,15 +112,21 @@ func (c *Client) CommitFile(repoPath, branch, filePath, content, message string)
 	repoName := filepath.Base(repoPath)
 	cloneURL := c.BaseURL + "/" + c.Username + "/" + repoName + ".git"
 
+	gitEnv := []string{
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_AUTHOR_NAME=OpenClaw",
+		"GIT_AUTHOR_EMAIL=openclaw@localhost",
+		"GIT_COMMITTER_NAME=OpenClaw",
+		"GIT_COMMITTER_EMAIL=openclaw@localhost",
+		"GIT_USERNAME=" + c.Username,
+		"GIT_PASSWORD=" + c.Password,
+	}
+
 	cmd := exec.Command("git", "clone", "--bare", cloneURL, tmpDir)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	cmd.Env = append(cmd.Env, "GIT_AUTHOR_NAME=OpenClaw")
-	cmd.Env = append(cmd.Env, "GIT_AUTHOR_EMAIL=openclaw@localhost")
-	cmd.Env = append(cmd.Env, "GIT_COMMITTER_NAME=OpenClaw")
-	cmd.Env = append(cmd.Env, "GIT_COMMITTER_EMAIL=openclaw@localhost")
+	cmd.Env = append(os.Environ(), gitEnv...)
 
 	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to clone: %s", output)
+		return fmt.Errorf("failed to clone: %s output: %s", err, string(output))
 	}
 
 	workTree := tmpDir + "-work"
@@ -130,6 +136,7 @@ func (c *Client) CommitFile(repoPath, branch, filePath, content, message string)
 
 	cmd = exec.Command("git", "worktree", "add", workTree, branch)
 	cmd.Dir = tmpDir
+	cmd.Env = append(os.Environ(), gitEnv...)
 	cmd.CombinedOutput()
 
 	fileDir := filepath.Dir(workTree + "/" + filePath)
@@ -143,13 +150,11 @@ func (c *Client) CommitFile(repoPath, branch, filePath, content, message string)
 
 	cmd = exec.Command("git", "add", ".")
 	cmd.Dir = workTree
+	cmd.CombinedOutput()
 
 	cmd = exec.Command("git", "commit", "-m", message)
 	cmd.Dir = workTree
-	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=OpenClaw")
-	cmd.Env = append(os.Environ(), "GIT_AUTHOR_EMAIL=openclaw@localhost")
-	cmd.Env = append(os.Environ(), "GIT_COMMITTER_NAME=OpenClaw")
-	cmd.Env = append(os.Environ(), "GIT_COMMITTER_EMAIL=openclaw@localhost")
+	cmd.Env = append(os.Environ(), gitEnv...)
 
 	if output, err := cmd.CombinedOutput(); err != nil {
 		if !strings.Contains(string(output), "nothing to commit") {
@@ -159,7 +164,7 @@ func (c *Client) CommitFile(repoPath, branch, filePath, content, message string)
 
 	cmd = exec.Command("git", "push", "origin", branch)
 	cmd.Dir = workTree
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), gitEnv...)
 
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to push: %s", output)
