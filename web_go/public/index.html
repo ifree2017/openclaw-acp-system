@@ -80,13 +80,18 @@
     .capability-form { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-top: 16px; }
     .capability-form input, .capability-form textarea { width: 100%; padding: 8px; margin-bottom: 8px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; font-size: 14px; }
     .capability-form label { display: block; margin-bottom: 4px; color: #8b949e; font-size: 12px; }
-    .capability-item { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; margin-bottom: 12px; }
-    .capability-item:hover { border-color: #58a6ff; }
-    .capability-item .badge { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-    .capability-item .badge.enabled { background: #238636; color: white; }
-    .capability-item .badge.disabled { background: #30363d; color: #8b949e; }
-    .capability-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .capability-tag { padding: 3px 10px; background: #21262d; border: 1px solid #30363d; border-radius: 16px; font-size: 12px; color: #58a6ff; }
+    .capability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+    .capability-card { position: relative; padding: 16px; background: #0d1117; border: 2px solid #30363d; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+    .capability-card:hover { border-color: #58a6ff; }
+    .capability-card.selected { border-color: #238636; background: rgba(35, 134, 54, 0.1); }
+    .capability-card.disabled { opacity: 0.5; }
+    .capability-card .agent-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .capability-card .agent-type { font-size: 11px; color: #8b949e; }
+    .capability-card .badge { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; }
+    .capability-card .badge.enabled { background: #238636; color: white; }
+    .capability-card .badge.disabled { background: #30363d; color: #8b949e; }
+    .capability-card .capability-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    .capability-card .capability-tag { padding: 2px 8px; background: #21262d; border-radius: 12px; font-size: 10px; color: #58a6ff; }
     .capability-actions { display: flex; gap: 8px; align-items: center; }
   </style>
 </head>
@@ -304,6 +309,8 @@
       loadCapabilities();
     }
     
+    let selectedCapabilities = new Set();
+    
     async function loadCapabilities() {
       try {
         const resp = await fetch((API_BASE || '') + '/api/gateway/agents/capabilities');
@@ -316,29 +323,46 @@
           return;
         }
         
-        container.innerHTML = caps.map(c => {
-          const capsList = c.capabilities.split(',').map(cap => cap.trim());
-          return `
-          <div class="capability-item">
-            <div style="flex:1;">
-              <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px;">
-                <span class="agent-name">${c.agent_id}</span>
-                <span class="badge ${c.enabled ? 'enabled' : 'disabled'}">${c.enabled ? '● Active' : '○ Inactive'}</span>
+        container.innerHTML = `
+          <p style="color:#8b949e;font-size:13px;margin-bottom:12px;">Click to select/deselect agents for workflow. Selected agents will be used in workflow execution.</p>
+          <div class="capability-grid">
+            ${caps.map(c => {
+              const capsList = c.capabilities.split(',').map(cap => cap.trim());
+              const isSelected = selectedCapabilities.has(c.agent_id);
+              return `
+              <div class="capability-card ${isSelected ? 'selected' : ''} ${!c.enabled ? 'disabled' : ''}" 
+                   onclick="selectCapability('${c.agent_id}')">
+                <span class="badge ${c.enabled ? 'enabled' : 'disabled'}">${c.enabled ? 'Active' : 'Inactive'}</span>
+                <div class="agent-name">${c.agent_id.replace('agent:', '')}</div>
+                <div class="agent-type">${c.description || ''}</div>
+                <div class="capability-tags">
+                  ${capsList.map(cap => `<span class="capability-tag">${cap}</span>`).join('')}
+                </div>
+                <div style="margin-top:8px;font-size:11px;color:${isSelected ? '#3fb950' : '#6e7681'}">
+                  ${isSelected ? '✓ Selected' : 'Click to select'}
+                </div>
               </div>
-              <div class="agent-type">${c.description || ''}</div>
-              <div class="capability-tags">
-                ${capsList.map(cap => `<span class="capability-tag">${cap}</span>`).join('')}
-              </div>
-            </div>
-            <div class="capability-actions">
-              <button class="btn btn-small ${c.enabled ? 'btn-secondary' : 'btn-primary'}" onclick="toggleCapability('${c.agent_id}', ${!c.enabled})">${c.enabled ? 'Disable' : 'Enable'}</button>
-              <button class="btn btn-small btn-danger" onclick="deleteCapability('${c.agent_id}')">Delete</button>
+            `}).join('')}
+          </div>
+          <div style="margin-top:16px;padding:12px;background:#161b22;border-radius:8px;">
+            <div style="font-size:13px;color:#8b949e;margin-bottom:8px;">Selected Agents: <span id="selectedCount" style="color:#58a6ff;">${selectedCapabilities.size}</span></div>
+            <div id="selectedList" style="font-size:12px;color:#e6edf3;">
+              ${selectedCapabilities.size > 0 ? Array.from(selectedCapabilities).join(', ') : 'None'}
             </div>
           </div>
-        `}).join('');
+        `;
       } catch (e) {
         document.getElementById('capabilityList').innerHTML = '<div class="empty-state">Failed to load capabilities</div>';
       }
+    }
+    
+    function selectCapability(agentId) {
+      if (selectedCapabilities.has(agentId)) {
+        selectedCapabilities.delete(agentId);
+      } else {
+        selectedCapabilities.add(agentId);
+      }
+      loadCapabilities();
     }
     
     async function saveCapability() {
@@ -384,27 +408,6 @@
         loadCapabilities();
       } catch (e) {
         alert('Failed to delete: ' + e);
-      }
-    }
-    
-    async function toggleCapability(agentId, enabled) {
-      try {
-        const resp = await fetch((API_BASE || '') + '/api/gateway/agents/' + agentId + '/capability');
-        const cap = await resp.json();
-        
-        await fetch((API_BASE || '') + '/api/gateway/agents/' + agentId + '/capability', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            session_name: cap.session_name,
-            capabilities: cap.capabilities,
-            description: cap.description,
-            enabled: enabled
-          })
-        });
-        loadCapabilities();
-      } catch (e) {
-        alert('Failed to toggle: ' + e);
       }
     }
     
