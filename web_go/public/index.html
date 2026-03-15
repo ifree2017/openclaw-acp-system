@@ -162,20 +162,62 @@
         </div>
         
         <div class="section">
-          <div class="section-title">Current Workflow Progress</div>
-          <div id="currentProgress"></div>
+          <div class="section-title">Workflow Template DAG</div>
+          <div id="templateDag"></div>
         </div>
       `;
       
-      // Show latest workflow progress if any
-      if (workflows.length > 0) {
-        renderWorkflowProgress(workflows[0], document.getElementById('currentProgress'));
-      }
+      renderTemplateDag('default');
     }
     
     function onTemplateChange() {
       const template = document.getElementById('workflowTemplate').value;
-      // Could update requirement placeholder based on template
+      renderTemplateDag(template);
+    }
+    
+    function renderTemplateDag(template) {
+      const templates = {
+        'default': [
+          { name: 'requirement', label: 'Requirement', deps: [] },
+          { name: 'arch', label: 'Architecture', deps: ['requirement'] },
+          { name: 'design', label: 'Design', deps: ['requirement', 'arch'] },
+          { name: 'coding', label: 'Coding', deps: ['requirement', 'arch', 'design'] },
+          { name: 'test', label: 'Testing', deps: ['requirement', 'coding'] },
+          { name: 'release', label: 'Release', deps: ['requirement', 'arch', 'design', 'coding', 'test'] }
+        ],
+        'fast': [
+          { name: 'requirement', label: 'Requirement', deps: [] },
+          { name: 'coding', label: 'Coding', deps: ['requirement'] },
+          { name: 'release', label: 'Release', deps: ['requirement', 'coding'] }
+        ],
+        'full': [
+          { name: 'requirement', label: 'Requirement', deps: [] },
+          { name: 'arch', label: 'Architecture', deps: ['requirement'] },
+          { name: 'design', label: 'Design', deps: ['requirement', 'arch'] },
+          { name: 'coding', label: 'Coding', deps: ['requirement', 'arch', 'design'] },
+          { name: 'test', label: 'Testing', deps: ['requirement', 'coding'] },
+          { name: 'release', label: 'Release', deps: ['requirement', 'arch', 'design', 'coding', 'test'] }
+        ]
+      };
+      
+      const stages = templates[template] || templates['default'];
+      let html = '<div class="card">';
+      
+      stages.forEach((stage, index) => {
+        const statusClass = '';
+        html += `
+          <div class="stage-node ${statusClass}">
+            <div class="stage-icon ${statusClass}">${index + 1}</div>
+            <div class="stage-info">
+              <div class="stage-name">${stage.label}</div>
+              <div class="stage-deps">${stage.deps.length > 0 ? 'deps: ' + stage.deps.join(', ') : 'entry point'}</div>
+            </div>
+          </div>
+        `;
+      });
+      
+      html += '</div>';
+      document.getElementById('templateDag').innerHTML = html;
     }
     
     function renderWorkflows(main) {
