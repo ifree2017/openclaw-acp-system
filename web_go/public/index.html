@@ -80,10 +80,14 @@
     .capability-form { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-top: 16px; }
     .capability-form input, .capability-form textarea { width: 100%; padding: 8px; margin-bottom: 8px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; font-size: 14px; }
     .capability-form label { display: block; margin-bottom: 4px; color: #8b949e; font-size: 12px; }
-    .capability-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; margin-bottom: 8px; }
-    .capability-item .badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; }
-    .capability-item .badge.enabled { background: #238636; }
-    .capability-item .badge.disabled { background: #30363d; }
+    .capability-item { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; margin-bottom: 12px; }
+    .capability-item:hover { border-color: #58a6ff; }
+    .capability-item .badge { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+    .capability-item .badge.enabled { background: #238636; color: white; }
+    .capability-item .badge.disabled { background: #30363d; color: #8b949e; }
+    .capability-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .capability-tag { padding: 3px 10px; background: #21262d; border: 1px solid #30363d; border-radius: 16px; font-size: 12px; color: #58a6ff; }
+    .capability-actions { display: flex; gap: 8px; align-items: center; }
   </style>
 </head>
 <body>
@@ -312,20 +316,26 @@
           return;
         }
         
-        container.innerHTML = caps.map(c => `
+        container.innerHTML = caps.map(c => {
+          const capsList = c.capabilities.split(',').map(cap => cap.trim());
+          return `
           <div class="capability-item">
-            <div>
-              <div class="agent-name">${c.agent_id}</div>
-              <div class="agent-type">${c.description || 'No description'}</div>
-              <div class="agent-type">Session: ${c.session_name}</div>
-              <div class="agent-type">Capabilities: ${c.capabilities}</div>
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px;">
+                <span class="agent-name">${c.agent_id}</span>
+                <span class="badge ${c.enabled ? 'enabled' : 'disabled'}">${c.enabled ? '● Active' : '○ Inactive'}</span>
+              </div>
+              <div class="agent-type">${c.description || ''}</div>
+              <div class="capability-tags">
+                ${capsList.map(cap => `<span class="capability-tag">${cap}</span>`).join('')}
+              </div>
             </div>
-            <div style="text-align:right;">
-              <span class="badge ${c.enabled ? 'enabled' : 'disabled'}">${c.enabled ? 'Enabled' : 'Disabled'}</span>
-              <button class="btn btn-small btn-danger" style="margin-left:8px;" onclick="deleteCapability('${c.agent_id}')">×</button>
+            <div class="capability-actions">
+              <button class="btn btn-small ${c.enabled ? 'btn-secondary' : 'btn-primary'}" onclick="toggleCapability('${c.agent_id}', ${!c.enabled})">${c.enabled ? 'Disable' : 'Enable'}</button>
+              <button class="btn btn-small btn-danger" onclick="deleteCapability('${c.agent_id}')">Delete</button>
             </div>
           </div>
-        `).join('');
+        `}).join('');
       } catch (e) {
         document.getElementById('capabilityList').innerHTML = '<div class="empty-state">Failed to load capabilities</div>';
       }
@@ -374,6 +384,27 @@
         loadCapabilities();
       } catch (e) {
         alert('Failed to delete: ' + e);
+      }
+    }
+    
+    async function toggleCapability(agentId, enabled) {
+      try {
+        const resp = await fetch((API_BASE || '') + '/api/gateway/agents/' + agentId + '/capability');
+        const cap = await resp.json();
+        
+        await fetch((API_BASE || '') + '/api/gateway/agents/' + agentId + '/capability', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            session_name: cap.session_name,
+            capabilities: cap.capabilities,
+            description: cap.description,
+            enabled: enabled
+          })
+        });
+        loadCapabilities();
+      } catch (e) {
+        alert('Failed to toggle: ' + e);
       }
     }
     
