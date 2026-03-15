@@ -507,7 +507,9 @@
       await loadGatewayStatus();
       await loadWorkflows();
       await loadAgents();
-      renderContent();
+      if (currentTab === 'workflows') {
+        renderContent();
+      }
     }
     
     async function loadGatewayStatus() {
