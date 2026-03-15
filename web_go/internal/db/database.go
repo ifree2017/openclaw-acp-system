@@ -50,7 +50,44 @@ func Init(dbPath string) error {
 		);
 	`)
 
-	return err
+	if err != nil {
+		return err
+	}
+
+	return initDefaultCapabilities()
+}
+
+func initDefaultCapabilities() error {
+	defaultCaps := []struct {
+		agentID      string
+		sessionName  string
+		capabilities string
+		description  string
+	}{
+		{"agent:requirement", "agent:requirement", "requirement,analysis", "Requirement analysis agent"},
+		{"agent:arch", "agent:arch", "architecture,design", "Architecture design agent"},
+		{"agent:design", "agent:design", "design,detailed-design", "Detailed design agent"},
+		{"agent:coding", "agent:coding", "coding,programming", "General purpose coding agent"},
+		{"agent:web", "agent:web", "web,frontend", "Web frontend agent"},
+		{"agent:android", "agent:android", "android,mobile", "Android development agent"},
+		{"agent:test", "agent:test", "testing,qa", "Testing and QA agent"},
+		{"agent:release", "agent:release", "release,cicd", "Release and CI/CD agent"},
+	}
+
+	for _, c := range defaultCaps {
+		cap := &AgentCapability{
+			AgentID:      c.agentID,
+			SessionName:  c.sessionName,
+			Capabilities: c.capabilities,
+			Description:  c.description,
+			Enabled:      true,
+		}
+		if err := CreateOrUpdateAgentCapability(cap); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 type Workflow struct {
