@@ -324,14 +324,15 @@
         }
         
         container.innerHTML = `
-          <p style="color:#8b949e;font-size:13px;margin-bottom:12px;">Click to select/deselect agents for workflow. Selected agents will be used in workflow execution.</p>
+          <p style="color:#8b949e;font-size:13px;margin-bottom:12px;">Click to select for workflow. Double-click to edit.</p>
           <div class="capability-grid">
             ${caps.map(c => {
               const capsList = c.capabilities.split(',').map(cap => cap.trim());
               const isSelected = selectedCapabilities.has(c.agent_id);
               return `
               <div class="capability-card ${isSelected ? 'selected' : ''} ${!c.enabled ? 'disabled' : ''}" 
-                   onclick="selectCapability('${c.agent_id}')">
+                   onclick="selectCapability('${c.agent_id}')"
+                   ondblclick="editCapability('${c.agent_id}', '${c.session_name}', '${c.capabilities}', '${c.description}', ${c.enabled})">
                 <span class="badge ${c.enabled ? 'enabled' : 'disabled'}">${c.enabled ? 'Active' : 'Inactive'}</span>
                 <div class="agent-name">${c.agent_id.replace('agent:', '')}</div>
                 <div class="agent-type">${c.description || ''}</div>
@@ -363,6 +364,16 @@
         selectedCapabilities.add(agentId);
       }
       loadCapabilities();
+    }
+    
+    function editCapability(agentId, sessionName, capabilities, description, enabled) {
+      document.getElementById('capAgentId').value = agentId;
+      document.getElementById('capSessionName').value = sessionName;
+      document.getElementById('capCapabilities').value = capabilities;
+      document.getElementById('capDescription').value = description || '';
+      document.getElementById('capEnabled').checked = enabled;
+      document.getElementById('capAgentId').focus();
+      window.scrollTo({ top: document.getElementById('capabilityList').offsetTop, behavior: 'smooth' });
     }
     
     async function saveCapability() {
