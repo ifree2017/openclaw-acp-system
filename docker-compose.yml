@@ -11,10 +11,12 @@ services:
     entrypoint: ["openclaw"]
     ports:
       - "18789:18789"
+      - "18791:18791"
     volumes:
       - openclaw-data:/home/node/.openclaw
       - ./agents:/home/node/.openclaw/agents
-    command: ["gateway", "--allow-unconfigured"]
+      - ./config/openclaw.json:/home/node/.openclaw/openclaw.json
+    command: ["gateway", "--allow-unconfigured", "--bind", "lan"]
     environment:
       - TZ=Asia/Shanghai
       - OPENCLAW_GATEWAY_BIND=0.0.0.0
@@ -64,6 +66,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:requirement"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=requirement
       - AGENT_CAPABILITIES=requirement,analysis
     networks:
@@ -78,6 +81,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:arch"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=arch
       - AGENT_CAPABILITIES=architecture,design
     networks:
@@ -92,6 +96,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:design"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=design
       - AGENT_CAPABILITIES=design,detailed-design
     networks:
@@ -106,6 +111,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:coding"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=coding
       - AGENT_CAPABILITIES=coding,programming
     networks:
@@ -120,6 +126,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:web"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=web
       - AGENT_CAPABILITIES=web,frontend
     networks:
@@ -134,6 +141,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:android"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=android
       - AGENT_CAPABILITIES=android,mobile
     networks:
@@ -148,6 +156,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:test"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=test
       - AGENT_CAPABILITIES=testing,qa
     networks:
@@ -162,6 +171,7 @@ services:
     entrypoint: ["openclaw"]
     command: ["acp", "--url", "ws://openclaw-gateway:18789", "--token", "${OPENCLAW_GATEWAY_TOKEN:-openclaw-dev-token}", "--session", "agent:release"]
     environment:
+      - OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1
       - AGENT_TYPE=release
       - AGENT_CAPABILITIES=release,cicd
     networks:

@@ -34,6 +34,17 @@ ls -la runs/
 # 目录内包含：
 # requirement-refined.md / arch.md / design.md / coding.md / test.md / release.md
 
+# 首次或重建 agent 后需在网关上批准配对（否则 agent 会反复 Restarting）：
+#   ./scripts/approve-pending-devices.sh
+
 # 注意：
 # 如果脚本报 "No API key found for provider ...", 说明 OpenClaw 网关尚未配置模型鉴权。
 # 需要先在网关内完成 provider 配置，再执行脚本。
+
+# ---------------------------------------------------
+# Gateway 控制台 / Dashboard (18789、18791)
+# ---------------------------------------------------
+# 当前镜像 (ghcr.io/openclaw/openclaw:latest) 的 18789、18791 均不提供普通 HTTP 页面，
+# 浏览器访问会报 ERR_CONNECTION_RESET (-101)。如需 Web 控制台，请在主机安装 OpenClaw CLI 后执行：
+#   openclaw dashboard
+# 日常跑流水线无需打开控制台，直接执行 workflow-release.sh 即可。
