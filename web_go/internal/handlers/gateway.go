@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"openclaw-web/internal/proxy"
+	"openclaw-web/internal/workflow"
 )
 
 type GatewayHandler struct {
@@ -151,10 +153,15 @@ func (h *GatewayHandler) Workflow(c *gin.Context) {
 }
 
 func (h *GatewayHandler) runWorkflow(requirement string) {
-	scriptPath := filepath.Join(h.rootDir, "scripts", "workflow-release.sh")
-	cmd := exec.Command("bash", scriptPath, requirement)
-	cmd.Dir = h.rootDir
-	cmd.Run()
+	cfg := &workflow.Config{
+		RootDir:     h.rootDir,
+		GatewayHost: "openclaw-gateway",
+	}
+
+	wf := workflow.NewWorkflow(cfg, requirement)
+	if err := wf.Run(); err != nil {
+		fmt.Printf("Workflow error: %v\n", err)
+	}
 }
 
 func (h *GatewayHandler) WorkflowStatus(c *gin.Context) {
