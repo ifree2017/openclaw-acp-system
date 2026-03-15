@@ -551,3 +551,61 @@ func randomString(n int) string {
 	}
 	return string(b)
 }
+
+func (h *GatewayHandler) AgentCapabilities(c *gin.Context) {
+	caps, err := db.GetAllAgentCapabilities()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"capabilities": caps})
+}
+
+func (h *GatewayHandler) AgentCapability(c *gin.Context) {
+	agentID := c.Param("agent_id")
+
+	if c.Request.Method == "GET" {
+		cap, err := db.GetAgentCapability(agentID)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "capability not found"})
+			return
+		}
+		c.JSON(http.StatusOK, cap)
+		return
+	}
+
+	if c.Request.Method == "DELETE" {
+		if err := db.DeleteAgentCapability(agentID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "capability deleted"})
+		return
+	}
+
+	var req struct {
+		SessionName  string `json:"session_name"`
+		Capabilities string `json:"capabilities"`
+		Description  string `json:"description"`
+		Enabled      bool   `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	cap := &db.AgentCapability{
+		AgentID:      agentID,
+		SessionName:  req.SessionName,
+		Capabilities: req.Capabilities,
+		Description:  req.Description,
+		Enabled:      req.Enabled,
+	}
+
+	if err := db.CreateOrUpdateAgentCapability(cap); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "capability saved", "agent_id": agentID})
+}

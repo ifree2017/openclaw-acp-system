@@ -76,6 +76,14 @@
     .stage-content { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 16px; max-height: 400px; overflow-y: auto; white-space: pre-wrap; font-family: monospace; font-size: 13px; line-height: 1.5; }
     
     .empty-state { text-align: center; padding: 40px; color: #8b949e; }
+    
+    .capability-form { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-top: 16px; }
+    .capability-form input, .capability-form textarea { width: 100%; padding: 8px; margin-bottom: 8px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; font-size: 14px; }
+    .capability-form label { display: block; margin-bottom: 4px; color: #8b949e; font-size: 12px; }
+    .capability-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; margin-bottom: 8px; }
+    .capability-item .badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+    .capability-item .badge.enabled { background: #238636; }
+    .capability-item .badge.disabled { background: #30363d; }
   </style>
 </head>
 <body>
@@ -259,13 +267,114 @@
     function renderAgents(main) {
       main.innerHTML = `
         <div class="section">
-          <div class="section-title">Agents</div>
+          <div class="section-title">Gateway Agents</div>
           <div class="agent-list" id="agentList">
             <div class="empty-state">Loading...</div>
           </div>
         </div>
+        
+        <div class="section">
+          <div class="section-title">Agent Capabilities</div>
+          <div id="capabilityList">
+            <div class="empty-state">Loading...</div>
+          </div>
+          
+          <div class="capability-form">
+            <div class="section-title" style="font-size:14px;margin-bottom:12px;">Add/Update Capability</div>
+            <label>Agent ID</label>
+            <input type="text" id="capAgentId" placeholder="e.g., agent:coding">
+            <label>Session Name</label>
+            <input type="text" id="capSessionName" placeholder="e.g., agent:coding">
+            <label>Capabilities (comma separated)</label>
+            <input type="text" id="capCapabilities" placeholder="e.g., coding,programming">
+            <label>Description</label>
+            <input type="text" id="capDescription" placeholder="e.g., General purpose coding agent">
+            <label>
+              <input type="checkbox" id="capEnabled" checked> Enabled
+            </label>
+            <button class="btn btn-primary" style="margin-top:12px;" onclick="saveCapability()">Save Capability</button>
+          </div>
+        </div>
       `;
       loadAgents();
+      loadCapabilities();
+    }
+    
+    async function loadCapabilities() {
+      try {
+        const resp = await fetch((API_BASE || '') + '/api/gateway/agents/capabilities');
+        const data = await resp.json();
+        const caps = data.capabilities || [];
+        
+        const container = document.getElementById('capabilityList');
+        if (caps.length === 0) {
+          container.innerHTML = '<div class="empty-state">No custom capabilities configured</div>';
+          return;
+        }
+        
+        container.innerHTML = caps.map(c => `
+          <div class="capability-item">
+            <div>
+              <div class="agent-name">${c.agent_id}</div>
+              <div class="agent-type">${c.description || 'No description'}</div>
+              <div class="agent-type">Session: ${c.session_name}</div>
+              <div class="agent-type">Capabilities: ${c.capabilities}</div>
+            </div>
+            <div style="text-align:right;">
+              <span class="badge ${c.enabled ? 'enabled' : 'disabled'}">${c.enabled ? 'Enabled' : 'Disabled'}</span>
+              <button class="btn btn-small btn-danger" style="margin-left:8px;" onclick="deleteCapability('${c.agent_id}')">×</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        document.getElementById('capabilityList').innerHTML = '<div class="empty-state">Failed to load capabilities</div>';
+      }
+    }
+    
+    async function saveCapability() {
+      const agentId = document.getElementById('capAgentId').value;
+      const sessionName = document.getElementById('capSessionName').value;
+      const capabilities = document.getElementById('capCapabilities').value;
+      const description = document.getElementById('capDescription').value;
+      const enabled = document.getElementById('capEnabled').checked;
+      
+      if (!agentId || !sessionName || !capabilities) {
+        alert('Please fill in all required fields');
+        return;
+      }
+      
+      try {
+        const resp = await fetch((API_BASE || '') + '/api/gateway/agents/' + agentId + '/capability', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({session_name: sessionName, capabilities, description, enabled})
+        });
+        const data = await resp.json();
+        if (data.error) {
+          alert('Error: ' + data.error);
+        } else {
+          alert('Capability saved');
+          loadCapabilities();
+          document.getElementById('capAgentId').value = '';
+          document.getElementById('capSessionName').value = '';
+          document.getElementById('capCapabilities').value = '';
+          document.getElementById('capDescription').value = '';
+        }
+      } catch (e) {
+        alert('Failed to save: ' + e);
+      }
+    }
+    
+    async function deleteCapability(agentId) {
+      if (!confirm('Delete capability for ' + agentId + '?')) return;
+      try {
+        await fetch((API_BASE || '') + '/api/gateway/agents/' + agentId + '/capability', {
+          method: 'DELETE'
+        });
+        loadCapabilities();
+      } catch (e) {
+        alert('Failed to delete: ' + e);
+      }
     }
     
     function renderWorkflowProgress(workflow, container) {

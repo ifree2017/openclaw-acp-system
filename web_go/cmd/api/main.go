@@ -65,6 +65,11 @@ func main() {
 	r.DELETE("/api/gateway/workflow-run/:run_id", gatewayHandler.DeleteWorkflow)
 	r.POST("/api/gateway/workflow-run/:run_id/retry/:stage", gatewayHandler.RetryStage)
 
+	r.GET("/api/gateway/agents/capabilities", gatewayHandler.AgentCapabilities)
+	r.GET("/api/gateway/agents/:agent_id/capability", gatewayHandler.AgentCapability)
+	r.POST("/api/gateway/agents/:agent_id/capability", gatewayHandler.AgentCapability)
+	r.DELETE("/api/gateway/agents/:agent_id/capability", gatewayHandler.AgentCapability)
+
 	r.GET("/api/gitea/repos", gatewayHandler.GiteaRepos)
 	r.GET("/api/gitea/repos/:owner/:repo/releases", gatewayHandler.GiteaReleases)
 	r.GET("/api/gitea/repos/:owner/:repo/archive/:fmt", gatewayHandler.GiteaDownload)

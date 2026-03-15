@@ -22,6 +22,7 @@ func Init(dbPath string) error {
 			requirement TEXT NOT NULL,
 			status TEXT DEFAULT 'pending',
 			gitea_repo TEXT,
+			template TEXT DEFAULT 'default',
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		);
@@ -35,6 +36,17 @@ func Init(dbPath string) error {
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			FOREIGN KEY (workflow_id) REFERENCES workflows(id)
+		);
+
+		CREATE TABLE IF NOT EXISTS agent_capabilities (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			agent_id TEXT NOT NULL UNIQUE,
+			session_name TEXT NOT NULL,
+			capabilities TEXT NOT NULL,
+			description TEXT,
+			enabled INTEGER DEFAULT 1,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		);
 	`)
 
@@ -58,6 +70,17 @@ type Stage struct {
 	Content    string    `json:"content,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type AgentCapability struct {
+	ID           int       `json:"id"`
+	AgentID      string    `json:"agent_id"`
+	SessionName  string    `json:"session_name"`
+	Capabilities string    `json:"capabilities"`
+	Description  string    `json:"description,omitempty"`
+	Enabled      bool      `json:"enabled"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 func CreateWorkflow(w *Workflow) error {
@@ -149,4 +172,68 @@ func GetStages(workflowID string) ([]Stage, error) {
 		stages = append(stages, s)
 	}
 	return stages, nil
+}
+
+func CreateOrUpdateAgentCapability(c *AgentCapability) error {
+	_, err := DB.Exec(`
+		INSERT INTO agent_capabilities (agent_id, session_name, capabilities, description, enabled)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(agent_id) DO UPDATE SET
+			session_name = excluded.session_name,
+			capabilities = excluded.capabilities,
+			description = excluded.description,
+			enabled = excluded.enabled,
+			updated_at = CURRENT_TIMESTAMP
+	`, c.AgentID, c.SessionName, c.Capabilities, c.Description, c.Enabled)
+	return err
+}
+
+func GetAgentCapability(agentID string) (*AgentCapability, error) {
+	var c AgentCapability
+	err := DB.QueryRow(`
+		SELECT id, agent_id, session_name, capabilities, description, enabled, created_at, updated_at
+		FROM agent_capabilities WHERE agent_id = ?
+	`, agentID).Scan(&c.ID, &c.AgentID, &c.SessionName, &c.Capabilities, &c.Description, &c.Enabled, &c.CreatedAt, &c.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func GetAllAgentCapabilities() ([]AgentCapability, error) {
+	rows, err := DB.Query(`
+		SELECT id, agent_id, session_name, capabilities, description, enabled, created_at, updated_at
+		FROM agent_capabilities ORDER BY agent_id
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var caps []AgentCapability
+	for rows.Next() {
+		var c AgentCapability
+		if err := rows.Scan(&c.ID, &c.AgentID, &c.SessionName, &c.Capabilities, &c.Description, &c.Enabled, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, err
+		}
+		caps = append(caps, c)
+	}
+	return caps, nil
+}
+
+func DeleteAgentCapability(agentID string) error {
+	_, err := DB.Exec("DELETE FROM agent_capabilities WHERE agent_id = ?", agentID)
+	return err
+}
+
+func GetCapabilityForStage(stageName string) (string, error) {
+	stageToCapability := map[string]string{
+		"requirement": "requirement",
+		"arch":        "architecture",
+		"design":      "design",
+		"coding":      "coding",
+		"test":        "testing",
+		"release":     "release",
+	}
+	return stageToCapability[stageName], nil
 }
