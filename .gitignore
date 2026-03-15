@@ -7,4 +7,5 @@ runs/
 build/
 tasks.db
 web/venv/
+web_go/openclaw-web
 agents/main/sessions/

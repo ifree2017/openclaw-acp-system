@@ -1,50 +1,101 @@
-# 查看所有服务状态
-docker-compose ps
+# OpenClaw Workflow Management System
 
-# 实时看日志（Gateway + 所有Agent）
-docker-compose logs -f
+A Go-based workflow management system with OpenClaw Gateway integration, Gitea integration, and SQLite database.
 
-# 只看网关日志
-docker-compose logs -f gateway
+## Architecture
 
-# 重启全部（如果需要）
-docker-compose restart
+- **Go Backend** (`web_go/`) - Gin-based web server on port 5001
+- **OpenClaw Gateway** - Workflow execution engine
+- **Gitea** - Repository creation and auto-commit
+- **SQLite** - Workflow state storage
 
-# 关闭全部
-docker-compose down
+## Quick Start
 
-# 启动全部
+### 1. Start Services
+
+```bash
+# Start Docker services (Gateway, Agents, Gitea)
 docker-compose up -d
 
-# ---------------------------------------------------
-# 自动化需求 -> 实现 -> 发布（MVP 工作流）
-# ---------------------------------------------------
-
-# 1) 先确认网关和 6 个 agent 都 healthy
+# Verify services are running
 docker-compose ps
+```
 
-# 2) 发布一条需求并执行完整流水线
-./scripts/workflow-release.sh "做一个用户注册与登录模块，支持邮箱验证码，包含接口、测试和发布说明"
+### 2. Start Go Backend
 
-# 或从文件读取需求
-./scripts/workflow-release.sh --file ./my-requirement.md
+```bash
+cd web_go
 
-# 3) 查看产出（按时间戳分目录）
-ls -la runs/
-# 目录内包含：
-# requirement-refined.md / arch.md / design.md / coding.md / test.md / release.md
+# Build
+go build -o openclaw-web ./cmd/api/
 
-# 首次或重建 agent 后需在网关上批准配对（否则 agent 会反复 Restarting）：
-#   ./scripts/approve-pending-devices.sh
+# Run
+ROOT_DIR=/home/tang/openclaw \
+PORT=5001 \
+GATEWAY_URL=http://localhost:18789 \
+GATEWAY_WS=ws://localhost:18789 \
+OPENCLAW_GATEWAY_TOKEN=your-token \
+GITEA_URL=http://localhost:3000 \
+GITEA_USER=tang \
+GITEA_PASSWORD=12345678 \
+./openclaw-web
+```
 
-# 注意：
-# 如果脚本报 "No API key found for provider ...", 说明 OpenClaw 网关尚未配置模型鉴权。
-# 需要先在网关内完成 provider 配置，再执行脚本。
+Or use the provided script:
+```bash
+cd web_go && ./start.sh
+```
 
-# ---------------------------------------------------
-# Gateway 控制台 / Dashboard (18789、18791)
-# ---------------------------------------------------
-# 当前镜像 (ghcr.io/openclaw/openclaw:latest) 的 18789、18791 均不提供普通 HTTP 页面，
-# 浏览器访问会报 ERR_CONNECTION_RESET (-101)。如需 Web 控制台，请在主机安装 OpenClaw CLI 后执行：
-#   openclaw dashboard
-# 日常跑流水线无需打开控制台，直接执行 workflow-release.sh 即可。
+### 3. Access Web UI
+
+Open http://localhost:5001
+
+## Features
+
+- **New Workflow** - Create workflows with template selection (Default/Fast/Full)
+- **Workflows** - View all workflows with DAG visualization
+- **Agents** - View Gateway agents status
+
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/gateway/health` | GET | Gateway health check |
+| `/api/gateway/workflows` | GET | List all workflows |
+| `/api/gateway/workflow` | POST | Create new workflow |
+| `/api/gateway/workflow-run/:id` | GET | Get workflow details |
+| `/api/gateway/agents` | GET | List Gateway agents |
+| `/api/gitea/repos` | GET | List Gitea repositories |
+
+## Project Structure
+
+```
+.
+├── web_go/           # Go backend (main)
+│   ├── cmd/api/      # Entry point
+│   ├── internal/     # Handlers, DB, Gitea, Workflow
+│   └── public/       # Frontend HTML/JS
+├── config/           # OpenClaw config
+├── data/             # SQLite database
+├── scripts/          # Utility scripts
+│   ├── workflow-release.sh   # Bash workflow (legacy)
+│   └── approve-pending-devices.sh
+├── docs/             # Architecture docs
+└── docker-compose.yml
+```
+
+## Scripts
+
+```bash
+# Approve pending agent devices
+./scripts/approve-pending-devices.sh
+
+# Legacy bash workflow
+./scripts/workflow-release.sh "Your requirement"
+```
+
+## Notes
+
+- Gateway token: Check `.env` or `docker-compose.yml` for token
+- Gitea: http://localhost:3000 (user: tang, password: 12345678)
+- Gateway: http://localhost:18789
